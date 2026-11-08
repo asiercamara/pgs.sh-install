@@ -10,7 +10,7 @@ install/pgs-install.sh    # se ejecuta dentro del LXC: compila e instala pgs
 pgs-deploy                # cliente para tu equipo: sube, lista y borra sitios (estilo `surge`)
 ```
 
-En este repo los dos primeros ficheros están sueltos (`pgs.sh`, `pgs-install.sh`); para el engine tienen que quedar en `ct/` e `install/`.
+`ct/` e `install/` siguen la estructura que espera el engine; no cambies esas rutas.
 
 ## Qué instala
 
@@ -30,20 +30,20 @@ En este repo los dos primeros ficheros están sueltos (`pgs.sh`, `pgs-install.sh
 - **Recursos del LXC:** por defecto 2 vCPU, 2 GB de RAM y 8 GB de disco, porque compilar pgs pide memoria. En reposo consume muy poco, pero cada `update` vuelve a compilar.
 - **Versiones:** se sigue la última *release* de GitHub de `picosh/pico` (`vX.Y.Z`), no el tag más reciente. Entre agosto y octubre de 2026 upstream publicó unos tags con fecha (`v2026.08.24.1`, `v2026.08.30.1`) y luego volvió a semver (`v4.1.x`); esos tags no son releases y, ordenados por versión, quedarían por encima de cualquier `v4.x`.
 
-## Lanzarlo desde tu propio repo
+## Instalar desde este repo
 
-Sube `ct/` e `install/` a un repo **público**. El engine descarga sin autenticación, así que un repo privado da 404. Después, en la shell del host Proxmox:
+Este repo es público en GitHub ([asiercamara/pgs.sh-install](https://github.com/asiercamara/pgs.sh-install)), y el engine descarga de ahí `ct/pgs.sh` e `install/pgs-install.sh`. Tiene que ser público porque el engine descarga sin autenticación: con un repo privado daría 404. En el host Proxmox, como root (`su -`):
 
 ```bash
-# GitHub
-export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/<usuario>/<repo>/main
-# o GitLab:  https://<tu-gitlab>/<grupo>/<repo>/-/raw/main
+export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main
 
 var_ctid=120 var_net=192.0.2.120/24 var_gateway=192.0.2.1 var_brg=vmbr0 \
   bash -c "$(curl -fsSL "$COMMUNITY_SCRIPTS_URL/ct/pgs.sh")"
 ```
 
-Elige **Default** en el menú; las variables `var_*` ya fijan ID, IP, gateway y bridge.
+Elige **Default** en el menú; las variables `var_*` ya fijan ID, IP, gateway y bridge. La URL queda grabada en `/usr/bin/update` dentro del LXC, así que `update` descargará siempre el `ct/pgs.sh` de `main`: basta con hacer push para que el próximo `update` use la versión nueva.
+
+Con un fork o en GitLab, cambia la URL: `https://raw.githubusercontent.com/<usuario>/<repo>/main` o `https://<tu-gitlab>/<grupo>/<repo>/-/raw/main`.
 
 - **ID ocupado:** si el 120 ya está en uso, el engine coge el siguiente libre y solo muestra un aviso. Compruébalo antes con `pct status 120`.
 - **Sin `COMMUNITY_SCRIPTS_URL`:** el engine buscaría `install/pgs-install.sh` en el repo upstream y fallaría.
@@ -51,12 +51,12 @@ Elige **Default** en el menú; las variables `var_*` ya fijan ID, IP, gateway y 
 
 ### Sin repo público: copiar los ficheros por SSH
 
-Alternativa que no requiere publicar nada y que se ha probado con el engine actual. Desde tu equipo, en la carpeta del proyecto:
+Alternativa que no requiere publicar nada (para probar cambios sin hacer push) y que se ha probado con el engine actual. Desde tu equipo, en la carpeta del proyecto:
 
 ```bash
 ssh <usuario>@<proxmox> 'mkdir -p ~/pgs/ct ~/pgs/install'
-scp pgs.sh <usuario>@<proxmox>:pgs/ct/pgs.sh
-scp pgs-install.sh <usuario>@<proxmox>:pgs/install/pgs-install.sh
+scp ct/pgs.sh <usuario>@<proxmox>:pgs/ct/pgs.sh
+scp install/pgs-install.sh <usuario>@<proxmox>:pgs/install/pgs-install.sh
 ```
 
 En el host Proxmox, con una sesión **root de verdad** (`su -`; el engine rechazó la ejecución a través de `sudo`), y dentro de `script` para conservar la salida aunque la terminal se borre:
@@ -75,18 +75,28 @@ pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.s
 pct exec 120 -- sed -i 's|^export COMMUNITY_SCRIPTS_URL=.*|export COMMUNITY_SCRIPTS_URL="file:///usr/local/share/pgs-scripts"|' /usr/bin/update
 ```
 
-El engine conserva esa URL en los updates siguientes. Si cambias `pgs.sh`, repite el `pct push`. Con un repo público basta con poner su URL raw en esa misma línea `export COMMUNITY_SCRIPTS_URL=`.
-
-Para pasar al LXC una versión nueva de `pgs.sh` (desde tu equipo y luego en el host):
+El engine conserva esa URL en los updates siguientes. Si cambias `pgs.sh`, cópialo de nuevo (desde tu equipo y luego en el host):
 
 ```bash
-scp pgs.sh <usuario>@<proxmox>:pgs/ct/pgs.sh
+scp ct/pgs.sh <usuario>@<proxmox>:pgs/ct/pgs.sh
 pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh
 ```
 
+### Pasar una instalación `file://` a este repo
+
+Así `update` descarga `ct/pgs.sh` de GitHub y ya no hace falta el `pct push`. En el host, como root:
+
+```bash
+pct exec 120 -- sed -i 's|^export COMMUNITY_SCRIPTS_URL=.*|export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main"|' /usr/bin/update
+pct exec 120 -- grep COMMUNITY_SCRIPTS_URL /usr/bin/update
+pct exec 120 -- rm -rf /usr/local/share/pgs-scripts
+```
+
+Después, `update` dentro del LXC tiene que terminar en `No update available` o `Updated successfully!`.
+
 ## Actualizar
 
-Con un repo público, la URL queda grabada en `/usr/bin/update` dentro del LXC; con `file://`, aplica antes el arreglo de la sección anterior. Para actualizar, entra en el contenedor y ejecuta `update`, igual que con los scripts oficiales:
+Con este repo, la URL queda grabada en `/usr/bin/update` dentro del LXC; con `file://`, aplica antes el arreglo de la sección anterior. Para actualizar, entra en el contenedor y ejecuta `update`, igual que con los scripts oficiales:
 
 ```bash
 pct enter 120
@@ -258,20 +268,91 @@ pgs-user del <usuario>                              # solo si no tiene proyectos
 
 ## Uso desde tu equipo
 
-`~/.ssh/config`:
+pgs identifica al usuario por su clave pública SSH, no por el nombre de login: no hay contraseñas ni tokens. Los comandos de esta sección son para tu equipo (fish en CachyOS; también valen en bash salvo donde se indica).
+
+### 1. Crear la clave
+
+Si ya tienes `~/.ssh/id_ed25519`, sáltate este paso:
+
+```fish
+ssh-keygen -t ed25519 -C (whoami)@(hostname)
+```
+
+Acepta la ruta por defecto y pon una **passphrase**: protege la clave si alguien copia el fichero. Para no tener que escribirla en cada subida está el paso 4.
+
+### 2. Darla de alta en pgs
+
+Muestra la clave **pública** (la que acaba en `.pub`; la privada nunca sale de tu equipo):
+
+```fish
+cat ~/.ssh/id_ed25519.pub
+```
+
+Copia la línea entera (`ssh-ed25519 AAAA... usuario@equipo`) y, en el host Proxmox:
+
+```bash
+pct exec 120 -- /usr/local/bin/pgs-user add x "ssh-ed25519 AAAA... usuario@equipo"      # primera clave del usuario
+pct exec 120 -- /usr/local/bin/pgs-user addkey x "ssh-ed25519 AAAA... usuario@portatil" # otro equipo, mismo usuario
+```
+
+### 3. Configurar el alias `pgs`
+
+En `~/.ssh/config`:
 
 ```
 Host pgs
   HostName 192.0.2.120
   Port 2222
   IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
   AddKeysToAgent yes
 ```
 
-pgs identifica al usuario por la clave, no por el nombre de login. Tiene que ser la misma clave que diste de alta con `pgs-user`.
+`IdentitiesOnly yes` hace que SSH ofrezca solo esa clave. Sin él, si el agente tiene varias cargadas, puede probar otra primero y pgs no reconocería al usuario.
 
-- **Primera conexión:** SSH pregunta si confías en la clave de host del servidor (`yes`). Esa clave vive en `/var/lib/pgs/ssh_data` y no cambia con los updates; si cambia, es que se ha recreado el LXC o se ha perdido ese directorio.
-- **Clave con passphrase:** cada `ssh pgs ...`, `rsync` o `pgs-deploy` la pedirá de nuevo salvo que uses `ssh-agent`. `AddKeysToAgent yes` la guarda tras la primera vez, siempre que tengas un agente activo en la sesión.
+Para probarlo:
+
+```fish
+ssh pgs stats
+```
+
+La primera vez SSH pregunta si confías en la clave de host del servidor: responde `yes`. Esa clave vive en `/var/lib/pgs/ssh_data` y no cambia con los updates. Si un día SSH avisa de que ha cambiado, es que se ha recreado el LXC o se ha perdido ese directorio.
+
+### 4. Que no pida la passphrase en cada subida: `ssh-agent` y `ssh-add`
+
+`ssh-agent` guarda la clave descifrada en memoria durante la sesión: escribes la passphrase una vez y `ssh`, `rsync` y `pgs-deploy` la usan sin preguntar.
+
+**Arrancar el agente** (una sola vez). En CachyOS/Arch, `openssh` trae un agente como servicio de usuario de systemd:
+
+```fish
+systemctl --user enable --now ssh-agent.socket
+set -Ux SSH_AUTH_SOCK $XDG_RUNTIME_DIR/ssh-agent.socket
+```
+
+`set -Ux` es de fish: guarda la variable para todas las terminales nuevas. En bash, añade `export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"` a `~/.bashrc`. Abre una terminal nueva y comprueba con `echo $SSH_AUTH_SOCK`.
+
+**Cargar la clave:**
+
+```fish
+ssh-add ~/.ssh/id_ed25519       # pide la passphrase una vez
+ssh-add -l                      # lista las claves cargadas
+```
+
+Con `AddKeysToAgent yes` en `~/.ssh/config` no hace falta ni el `ssh-add`: la primera conexión pide la passphrase y la carga sola en el agente.
+
+| Comando | Para qué |
+| --- | --- |
+| `ssh-add -t 8h ~/.ssh/id_ed25519` | Cargarla solo durante 8 horas |
+| `ssh-add -d ~/.ssh/id_ed25519` | Quitar esa clave del agente |
+| `ssh-add -D` | Quitar todas |
+
+- **Al reiniciar o cerrar sesión** el agente se vacía y la passphrase se vuelve a pedir una vez. Eso es lo esperado.
+- **Error `Could not open a connection to your authentication agent`:** `SSH_AUTH_SOCK` no apunta a un agente en marcha. Repite los dos comandos de "Arrancar el agente" y abre una terminal nueva.
+- **En KDE o GNOME** puede haber otro agente (de `gcr` o `gpg-agent`). Si `echo $SSH_AUTH_SOCK` ya muestra un socket y `ssh-add -l` responde, úsalo tal cual; no hace falta el de systemd.
+- **Clave sin passphrase:** no pregunta nunca, ni tras reiniciar, pero cualquiera que copie el fichero puede publicar y borrar tus sitios. Resérvala para CI, con una clave propia dada de alta con `addkey` (ver "GitLab CI").
+
+### 5. Subir y gestionar sitios
+
 - **Comprobar la conexión:** `ssh pgs help` imprime la ayuda de pgs. Los ejemplos de esa ayuda mencionan `pgs.sh` y `erock-mysite.pgs.sh`: es texto fijo de upstream y no refleja tu dominio. `ssh pgs ls` en una instalación nueva responde `no projects found`. `ssh pgs stats` muestra la cuota usada.
 
 ```bash
@@ -360,6 +441,8 @@ deploy:
 - **`update`:** si falla el backup de la base de datos, el servicio vuelve a arrancar. Antes se quedaba parado.
 - **`update`:** la comprobación de arranque usa `PGS_WEB_PORT` de `/etc/pgs/pgs.env` en lugar de 3000 fijo.
 - **`update`:** las cachés de Go se borran también cuando la compilación falla.
+- **Repo:** publicado en GitHub ([asiercamara/pgs.sh-install](https://github.com/asiercamara/pgs.sh-install)) con la estructura del engine (`ct/pgs.sh`, `install/pgs-install.sh`), para instalar y actualizar desde la URL raw sin copiar ficheros. Instrucciones para pasar una instalación `file://` al repo.
+- **README:** guía de la clave SSH (crearla, darla de alta con `pgs-user`, `~/.ssh/config` con `IdentitiesOnly`) y de `ssh-agent`/`ssh-add` para no repetir la passphrase.
 - **README:** arreglo de `update` con instalaciones `file://` (antes decía, erróneamente, que bastaba con dejar la carpeta en el host). Nuevas secciones de actualización, rollback y mensajes conocidos.
 
 ### 2026-10-23

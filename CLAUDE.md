@@ -6,11 +6,13 @@ Scripts para instalar y actualizar [pgs](https://github.com/picosh/pico) (hostin
 
 | Fichero | Dónde corre | Para qué |
 | --- | --- | --- |
-| `pgs.sh` | Host Proxmox (crear LXC) y dentro del LXC (`update`) | Script `ct/` del engine. Contiene `update_script` y `pgs_check_release` |
-| `pgs-install.sh` | Dentro del LXC, solo en la instalación | Script `install/`: compila pgs, crea servicio, `pgs.env` y `pgs-user` |
+| `ct/pgs.sh` | Host Proxmox (crear LXC) y dentro del LXC (`update`) | Script `ct/` del engine. Contiene `update_script` y `pgs_check_release` |
+| `install/pgs-install.sh` | Dentro del LXC, solo en la instalación | Script `install/`: compila pgs, crea servicio, `pgs.env` y `pgs-user` |
 | `pgs-deploy` | Equipo del usuario (`~/.local/bin/pgs-deploy` es un enlace a este fichero) | Cliente estilo surge: publicar, `ls`, `rm` |
 
-Para el engine, `pgs.sh` va en `ct/` y `pgs-install.sh` en `install/`; en este repo están sueltos.
+`ct/` e `install/` son las rutas que espera el engine: no moverlos. `pgs-deploy` se queda en la raíz porque `~/.local/bin/pgs-deploy` enlaza a esa ruta.
+
+Repo público: <https://github.com/asiercamara/pgs.sh-install> (rama `main`). URL para el engine: `https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main`. Tiene que seguir siendo público (el engine descarga sin autenticación) y **un push a `main` es lo que ejecutará el próximo `update`** de los LXC que apunten al repo: no hacer push de cambios sin probar.
 
 ## Convenciones
 
@@ -38,15 +40,13 @@ Se sigue `releases/latest` de `picosh/pico`, no los tags. Upstream tuvo tags con
 ## Instalación real
 
 - LXC **120** (`pgs`), IP `192.0.2.120`, HTTP `:3000` detrás de Nginx Proxy Manager y Cloudflare, SSH de subida `:2222`. Dominio `example.com`, usuario pgs `x`. NPM reescribe `Host` para quitar el prefijo `x-`, así que las URLs que imprime pgs con `x-` son correctas.
-- Instalado con `file://` desde `/home/<usuario>/pgs` del host. `/usr/bin/update` apunta a `file:///usr/local/share/pgs-scripts` y `pgs.sh` está copiado ahí. Para desplegar cambios de `pgs.sh`:
-  1. Equipo: `scp ~/projects/pgs.sh-install/pgs.sh <usuario>@<ip-proxmox>:pgs/ct/pgs.sh`
-  2. Host (root): `pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh`
+- Instalado con `file://` desde `/home/<usuario>/pgs` del host; después `/usr/bin/update` se apuntó a `file:///usr/local/share/pgs-scripts` (copia de `pgs.sh` dentro del LXC). El 2026-11-08 se publicó el repo para pasar `update` a la URL de GitHub (README, "Pasar una instalación `file://` a este repo"); confirmar con el usuario si ya lo aplicó (`pct exec 120 -- grep COMMUNITY_SCRIPTS_URL /usr/bin/update`). Mientras siga en `file://`, los cambios se despliegan con `scp ct/pgs.sh` al host + `pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh`.
 - Versión instalada: `v4.1.2` (actualizado el 2026-11-08 desde `v2026.08.30.1`).
 - En el host aparecen snapshots `Update_AAAAMMDD_HHMMSS` del LXC de origen desconocido (no son del engine ni de `pgs.sh`).
 
 ## Cómo probar
 
-- Sintaxis: `bash -n pgs.sh pgs-install.sh`.
+- Sintaxis: `bash -n ct/pgs.sh install/pgs-install.sh`.
 - Lógica que depende del engine: cargar `lib/forge.func` del scratchpad con stubs de `msg_*` y `ensure_dependencies`, extraer la función con `sed`/`eval` y ejecutarla con `HOME` en el scratchpad (así se probó `pgs_check_release` contra la API real).
 - Extremo a extremo desde el equipo: `pgs-deploy <dir> <nombre>`, `curl` a `https://<nombre>.example.com`, `pgs-deploy rm <nombre>` (pide confirmación; `echo y |`). Tras borrar, la caché de pgs (600 s) puede servir un 200 un momento.
 - `update` dentro del LXC no se puede lanzar desde aquí; pedir al usuario la salida.
