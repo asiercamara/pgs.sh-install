@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# pgs-deploy - surge.sh-style client for a self-hosted pgs instance.
+#
+# Usage:
+#   pgs-deploy [options] [dir] [name]    publish dir (default: .) as project name (default: dir name)
+#   pgs-deploy [options] ls              list your projects
+#   pgs-deploy [options] rm <name>       delete a project (asks first)
+#
+# Options:
+#   -p, --project <name>    project name (same as the [name] argument)
+#   -H, --host <alias>      ssh alias of the pgs server           (default: pgs)
+#   -u, --url <format>      printf format of the public site URL  (default: https://%s.example.com)
+#                           Without the Host rewrite in NPM use e.g. https://x-%s.example.com
+#   -h, --help              show this help
+#
+# Defaults can also be set in ~/.config/pgs-deploy.conf (shell syntax):
+#   PGS_SSH_HOST=pgs
+#   PGS_URL_FMT='https://x-%s.example.com'
+# Precedence: options > environment > config file > built-in defaults.
+set -euo pipefail
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/pgs-deploy.conf"
+_env_host="${PGS_SSH_HOST:-}"
+_env_url="${PGS_URL_FMT:-}"
+# shellcheck disable=SC1090
+[[ -r "$CONF" ]] && . "$CONF"
+HOST="${_env_host:-${PGS_SSH_HOST:-pgs}}"
+URL_FMT="${_env_url:-${PGS_URL_FMT:-https://%s.example.com}}"
+NAME=""
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+usage() {
+  sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//'
+}
+
+check_name() {
+  [[ "${1:-}" =~ ^[a-z0-9][a-z0-9-]{0,60}$ ]] || die "invalid name '${1:-}' (lowercase letters, digits and '-')"
+}
+
+args=()
+while (($#)); do
+  case "$1" in
+  -h | --help | help)
+    usage
+    exit 0
+    ;;
+  -p | --project | -H | --host | -u | --url)
+    (($# >= 2)) || die "option $1 needs a value"
+    opt="$1"
+    val="$2"
+    shift 2
+    ;;
+  --project=* | --host=* | --url=*)
+    opt="${1%%=*}"
+    val="${1#*=}"
+    shift
+    ;;
+  --)
+    shift
+    args+=("$@")
+    break
+    ;;
+  -*)
+    die "unknown option '$1' (see --help)"
+    ;;
+  *)
+    args+=("$1")
+    shift
+    continue
+    ;;
+  esac
+  case "$opt" in
+  -p | --project) NAME="$val" ;;
+  -H | --host) HOST="$val" ;;
+  -u | --url) URL_FMT="$val" ;;
+  esac
+done
+
+set -- ${args[@]+"${args[@]}"}
+cmd="${1:-}"
+
+case "$cmd" in
+ls)
+  ssh "$HOST" ls
+  ;;
+rm)
+  name="${NAME:-${2:-}}"
+  check_name "$name"
+  read -r -p "Delete project '$name' for good? [y/N] " ans
+  [[ "$ans" =~ ^[yY]$ ]] || die "aborted"
+  ssh "$HOST" rm "$name" --write
+  ;;
+*)
+  dir="${1:-.}"
+  [[ -d "$dir" ]] || die "'$dir' is not a directory"
+  dir="$(cd "$dir" && pwd)"
+  name="${NAME:-${2:-$(basename "$dir" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n-' '-')}}"
+  check_name "$name"
+  [[ -f "$dir/index.html" ]] || echo "warning: $dir/index.html not found" >&2
+  rsync -rv --delete "$dir/" "$HOST:/$name"
+  # shellcheck disable=SC2059
+  printf "\nPublished: $URL_FMT\n" "$name"
+  ;;
+esac
