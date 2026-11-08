@@ -12,7 +12,7 @@ Scripts para instalar y actualizar [pgs](https://github.com/picosh/pico) (hostin
 
 `ct/` e `install/` son las rutas que espera el engine: no moverlos. `pgs-deploy` se queda en la raíz porque `~/.local/bin/pgs-deploy` enlaza a esa ruta.
 
-Repo **privado**: <https://github.com/asiercamara/pgs.sh-install> (rama `main`, remoto `origin`). Solo sirve para versionar: el engine descarga sin autenticación y la URL raw da 404, así que el LXC usa copias locales (`file://`). No proponer apuntar `/usr/bin/update` a la URL raw salvo que el usuario haga público el repo; si lo hace, un push a `main` pasa a ser lo que ejecuta el próximo `update`.
+Repo **público**: <https://github.com/asiercamara/pgs.sh-install> (rama `main`, remoto `origin`). URL para el engine: `https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main`. Tiene que seguir siendo público (el engine descarga sin autenticación) y **cada push a `main` es lo que ejecutará el próximo `update`** de los LXC que apunten al repo: no subir cambios de `ct/pgs.sh` sin probarlos antes (copia local con `file://`, ver README). Todo lo que se versiona es público: nada de datos reales (ver "Instalación real").
 
 ## Convenciones
 
