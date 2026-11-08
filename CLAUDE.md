@@ -39,14 +39,13 @@ Se sigue `releases/latest` de `picosh/pico`, no los tags. Upstream tuvo tags con
 
 ## Instalación real
 
-- LXC **120** (`pgs`), IP `192.0.2.120`, HTTP `:3000` detrás de Nginx Proxy Manager y Cloudflare, SSH de subida `:2222`. Dominio `example.com`, usuario pgs `x`. NPM reescribe `Host` para quitar el prefijo `x-`, así que las URLs que imprime pgs con `x-` son correctas.
-- Instalado con `file://` desde `/home/<usuario>/pgs` del host; después `/usr/bin/update` se apuntó a `file:///usr/local/share/pgs-scripts` (copia de `pgs.sh` dentro del LXC). Sigue así porque el repo es privado. Los cambios se despliegan con `scp ct/pgs.sh` al host + `pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh`.
-- Versión instalada: `v4.1.2` (actualizado el 2026-11-08 desde `v2026.08.30.1`).
-- En el host aparecen snapshots `Update_AAAAMMDD_HHMMSS` del LXC de origen desconocido (no son del engine ni de `pgs.sh`).
+Los datos de la instalación del usuario (dominio, IPs, rutas del host, estado del LXC) **no van en el repo**: están en `CLAUDE.local.md`, que está en `.gitignore`. En los ficheros versionados usar siempre ejemplos: dominio `example.com`, IPs del rango de documentación `192.0.2.0/24` (LXC `192.0.2.120`, gateway `192.0.2.1`), `<usuario>` y `<proxmox>` para el host. Antes de cada commit: `git grep -nE '<dominio-real>|192\.168\.'` debe salir vacío (el dominio real está en `CLAUDE.local.md`).
+
+@CLAUDE.local.md
 
 ## Cómo probar
 
 - Sintaxis: `bash -n ct/pgs.sh install/pgs-install.sh`.
 - Lógica que depende del engine: cargar `lib/forge.func` del scratchpad con stubs de `msg_*` y `ensure_dependencies`, extraer la función con `sed`/`eval` y ejecutarla con `HOME` en el scratchpad (así se probó `pgs_check_release` contra la API real).
-- Extremo a extremo desde el equipo: `pgs-deploy <dir> <nombre>`, `curl` a `https://<nombre>.example.com`, `pgs-deploy rm <nombre>` (pide confirmación; `echo y |`). Tras borrar, la caché de pgs (600 s) puede servir un 200 un momento.
+- Extremo a extremo desde el equipo: `pgs-deploy <dir> <nombre>`, `curl` a la URL que imprime `pgs-deploy`, `pgs-deploy rm <nombre>` (pide confirmación; `echo y |`). Tras borrar, la caché de pgs (600 s) puede servir un 200 un momento.
 - `update` dentro del LXC no se puede lanzar desde aquí; pedir al usuario la salida.

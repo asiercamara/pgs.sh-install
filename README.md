@@ -12,6 +12,8 @@ pgs-deploy                # cliente para tu equipo: sube, lista y borra sitios (
 
 `ct/` e `install/` siguen la estructura que espera el engine; no cambies esas rutas.
 
+> **Valores de ejemplo.** En todo el README, `example.com` es tu dominio, `192.0.2.120` la IP del LXC, `192.0.2.1` el gateway, `120` el ID del contenedor y `x` el usuario de pgs. Sustitúyelos por los tuyos. Para `pgs-deploy`, pon tu dominio en `~/.config/pgs-deploy.conf` (ver "`pgs-deploy`: cliente estilo surge").
+
 ## Qué instala
 
 | Ruta / puerto | Contenido |
@@ -51,7 +53,7 @@ Con otro repo o en GitLab, cambia la URL: `https://raw.githubusercontent.com/<us
 
 - **ID ocupado:** si el 120 ya está en uso, el engine coge el siguiente libre y solo muestra un aviso. Compruébalo antes con `pct status 120`.
 - **Sin `COMMUNITY_SCRIPTS_URL`:** el engine buscaría `install/pgs-install.sh` en el repo upstream y fallaría.
-- **Dominio:** la instalación lo pide (`example.com`); si lo dejas vacío usa también `example.com`. Si la variable `PGS_DOMAIN` ya existe en el entorno del instalador, no pregunta. Tiene que coincidir con el Proxy Host de NPM.
+- **Dominio:** la instalación lo pide (por ejemplo `example.com`) y es obligatorio: si lo dejas vacío, la instalación se detiene. Si la variable `PGS_DOMAIN` ya existe en el entorno del instalador, no pregunta. Tiene que coincidir con el Proxy Host de NPM.
 
 ### Sin repo público: copiar los ficheros por SSH
 
@@ -440,6 +442,7 @@ deploy:
 
 ### 2026-11-08
 
+- **Datos personales fuera del repo:** dominio e IPs sustituidos por ejemplos (`example.com`, `192.0.2.x`). `pgs-deploy` trae `https://%s.example.com` por defecto (el dominio real va en `~/.config/pgs-deploy.conf`) y `pgs-install.sh` exige un dominio en lugar de usar uno fijo por defecto.
 - **Versiones:** `pgs.sh` y `pgs-install.sh` siguen ahora la última *release* de GitHub (`releases/latest`) en lugar del tag `v20…` más reciente. Upstream publicó tags con fecha (`v2026.08.24.1`, `v2026.08.30.1`) entre `v4.0.4` y `v4.1.0` y luego volvió a semver; el script se quedaba en `v2026.08.30.1` sin ver `v4.1.x`. Primera actualización real: `v2026.08.30.1 → v4.1.2` (Go 1.27.3), verificada con subida, listado y borrado por `pgs-deploy` y con los sitios existentes.
 - **`update`:** `/root/.pgs` solo se actualiza cuando la versión nueva ya responde. Antes, `fetch_and_deploy_gh_tag` la escribía nada más descargar, y un fallo posterior (Go, backup...) dejaba `update` diciendo `No update available` para siempre.
 - **`update`:** si falla el backup de la base de datos, el servicio vuelve a arrancar. Antes se quedaba parado.

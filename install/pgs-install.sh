@@ -27,7 +27,10 @@ PGS_DOMAIN="${PGS_DOMAIN,,}"
 PGS_DOMAIN="${PGS_DOMAIN#http://}"
 PGS_DOMAIN="${PGS_DOMAIN#https://}"
 PGS_DOMAIN="${PGS_DOMAIN%%/*}"
-PGS_DOMAIN="${PGS_DOMAIN:-example.com}"
+if [[ -z "$PGS_DOMAIN" ]]; then
+  msg_error "A base domain is required (set PGS_DOMAIN or answer the prompt)"
+  exit 1
+fi
 
 # Latest GitHub Release, not the newest tag: the short-lived date tags
 # (v2026.08.*) sort above every v4.x. See pgs_check_release in ct/pgs.sh.
