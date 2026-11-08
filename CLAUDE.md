@@ -12,7 +12,7 @@ Scripts para instalar y actualizar [pgs](https://github.com/picosh/pico) (hostin
 
 `ct/` e `install/` son las rutas que espera el engine: no moverlos. `pgs-deploy` se queda en la raíz porque `~/.local/bin/pgs-deploy` enlaza a esa ruta.
 
-Repo público: <https://github.com/asiercamara/pgs.sh-install> (rama `main`). URL para el engine: `https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main`. Tiene que seguir siendo público (el engine descarga sin autenticación) y **un push a `main` es lo que ejecutará el próximo `update`** de los LXC que apunten al repo: no hacer push de cambios sin probar.
+Repo **privado**: <https://github.com/asiercamara/pgs.sh-install> (rama `main`, remoto `origin`). Solo sirve para versionar: el engine descarga sin autenticación y la URL raw da 404, así que el LXC usa copias locales (`file://`). No proponer apuntar `/usr/bin/update` a la URL raw salvo que el usuario haga público el repo; si lo hace, un push a `main` pasa a ser lo que ejecuta el próximo `update`.
 
 ## Convenciones
 
@@ -40,7 +40,7 @@ Se sigue `releases/latest` de `picosh/pico`, no los tags. Upstream tuvo tags con
 ## Instalación real
 
 - LXC **120** (`pgs`), IP `192.0.2.120`, HTTP `:3000` detrás de Nginx Proxy Manager y Cloudflare, SSH de subida `:2222`. Dominio `example.com`, usuario pgs `x`. NPM reescribe `Host` para quitar el prefijo `x-`, así que las URLs que imprime pgs con `x-` son correctas.
-- Instalado con `file://` desde `/home/<usuario>/pgs` del host; después `/usr/bin/update` se apuntó a `file:///usr/local/share/pgs-scripts` (copia de `pgs.sh` dentro del LXC). El 2026-11-08 se publicó el repo para pasar `update` a la URL de GitHub (README, "Pasar una instalación `file://` a este repo"); confirmar con el usuario si ya lo aplicó (`pct exec 120 -- grep COMMUNITY_SCRIPTS_URL /usr/bin/update`). Mientras siga en `file://`, los cambios se despliegan con `scp ct/pgs.sh` al host + `pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh`.
+- Instalado con `file://` desde `/home/<usuario>/pgs` del host; después `/usr/bin/update` se apuntó a `file:///usr/local/share/pgs-scripts` (copia de `pgs.sh` dentro del LXC). Sigue así porque el repo es privado. Los cambios se despliegan con `scp ct/pgs.sh` al host + `pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh`.
 - Versión instalada: `v4.1.2` (actualizado el 2026-11-08 desde `v2026.08.30.1`).
 - En el host aparecen snapshots `Update_AAAAMMDD_HHMMSS` del LXC de origen desconocido (no son del engine ni de `pgs.sh`).
 

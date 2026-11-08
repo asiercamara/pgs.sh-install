@@ -30,9 +30,13 @@ pgs-deploy                # cliente para tu equipo: sube, lista y borra sitios (
 - **Recursos del LXC:** por defecto 2 vCPU, 2 GB de RAM y 8 GB de disco, porque compilar pgs pide memoria. En reposo consume muy poco, pero cada `update` vuelve a compilar.
 - **Versiones:** se sigue la última *release* de GitHub de `picosh/pico` (`vX.Y.Z`), no el tag más reciente. Entre agosto y octubre de 2026 upstream publicó unos tags con fecha (`v2026.08.24.1`, `v2026.08.30.1`) y luego volvió a semver (`v4.1.x`); esos tags no son releases y, ordenados por versión, quedarían por encima de cualquier `v4.x`.
 
-## Instalar desde este repo
+## Dónde vive el código
 
-Este repo es público en GitHub ([asiercamara/pgs.sh-install](https://github.com/asiercamara/pgs.sh-install)), y el engine descarga de ahí `ct/pgs.sh` e `install/pgs-install.sh`. Tiene que ser público porque el engine descarga sin autenticación: con un repo privado daría 404. En el host Proxmox, como root (`su -`):
+El repo está en GitHub como **privado** ([asiercamara/pgs.sh-install](https://github.com/asiercamara/pgs.sh-install)). Sirve para versionar, pero el engine no puede descargar de él: descarga sin autenticación y GitHub responde 404 a un repo privado. Por eso la instalación y los updates usan copias locales de los scripts (ver "Sin repo público" más abajo).
+
+### Con un repo público
+
+Si haces público este repo (`gh repo edit asiercamara/pgs.sh-install --visibility public --accept-visibility-change-consequences`) o un fork, el engine puede descargar directamente. Quedarían a la vista el README y `CLAUDE.md` con la IP de la LAN, el dominio y la configuración de NPM y Cloudflare. En el host Proxmox, como root (`su -`):
 
 ```bash
 export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main
@@ -41,9 +45,9 @@ var_ctid=120 var_net=192.0.2.120/24 var_gateway=192.0.2.1 var_brg=vmbr0 \
   bash -c "$(curl -fsSL "$COMMUNITY_SCRIPTS_URL/ct/pgs.sh")"
 ```
 
-Elige **Default** en el menú; las variables `var_*` ya fijan ID, IP, gateway y bridge. La URL queda grabada en `/usr/bin/update` dentro del LXC, así que `update` descargará siempre el `ct/pgs.sh` de `main`: basta con hacer push para que el próximo `update` use la versión nueva.
+Elige **Default** en el menú; las variables `var_*` ya fijan ID, IP, gateway y bridge. La URL queda grabada en `/usr/bin/update` dentro del LXC, así que `update` descargaría siempre el `ct/pgs.sh` de `main`, y bastaría un push para que el próximo `update` use la versión nueva.
 
-Con un fork o en GitLab, cambia la URL: `https://raw.githubusercontent.com/<usuario>/<repo>/main` o `https://<tu-gitlab>/<grupo>/<repo>/-/raw/main`.
+Con otro repo o en GitLab, cambia la URL: `https://raw.githubusercontent.com/<usuario>/<repo>/main` o `https://<tu-gitlab>/<grupo>/<repo>/-/raw/main`.
 
 - **ID ocupado:** si el 120 ya está en uso, el engine coge el siguiente libre y solo muestra un aviso. Compruébalo antes con `pct status 120`.
 - **Sin `COMMUNITY_SCRIPTS_URL`:** el engine buscaría `install/pgs-install.sh` en el repo upstream y fallaría.
@@ -82,9 +86,9 @@ scp ct/pgs.sh <usuario>@<proxmox>:pgs/ct/pgs.sh
 pct push 120 /home/<usuario>/pgs/ct/pgs.sh /usr/local/share/pgs-scripts/ct/pgs.sh
 ```
 
-### Pasar una instalación `file://` a este repo
+### Pasar una instalación `file://` a un repo público
 
-Así `update` descarga `ct/pgs.sh` de GitHub y ya no hace falta el `pct push`. En el host, como root:
+**Solo con un repo público.** Con este repo privado, `update` daría `No update script found`. Así `update` descarga `ct/pgs.sh` de GitHub y ya no hace falta el `pct push`. En el host, como root:
 
 ```bash
 pct exec 120 -- sed -i 's|^export COMMUNITY_SCRIPTS_URL=.*|export COMMUNITY_SCRIPTS_URL="https://raw.githubusercontent.com/asiercamara/pgs.sh-install/main"|' /usr/bin/update
@@ -96,7 +100,7 @@ Después, `update` dentro del LXC tiene que terminar en `No update available` o 
 
 ## Actualizar
 
-Con este repo, la URL queda grabada en `/usr/bin/update` dentro del LXC; con `file://`, aplica antes el arreglo de la sección anterior. Para actualizar, entra en el contenedor y ejecuta `update`, igual que con los scripts oficiales:
+Con `file://` (lo normal con este repo privado), aplica antes el arreglo de la sección anterior; con un repo público, la URL ya queda grabada en `/usr/bin/update` dentro del LXC. Para actualizar, entra en el contenedor y ejecuta `update`, igual que con los scripts oficiales:
 
 ```bash
 pct enter 120
@@ -441,7 +445,7 @@ deploy:
 - **`update`:** si falla el backup de la base de datos, el servicio vuelve a arrancar. Antes se quedaba parado.
 - **`update`:** la comprobación de arranque usa `PGS_WEB_PORT` de `/etc/pgs/pgs.env` en lugar de 3000 fijo.
 - **`update`:** las cachés de Go se borran también cuando la compilación falla.
-- **Repo:** publicado en GitHub ([asiercamara/pgs.sh-install](https://github.com/asiercamara/pgs.sh-install)) con la estructura del engine (`ct/pgs.sh`, `install/pgs-install.sh`), para instalar y actualizar desde la URL raw sin copiar ficheros. Instrucciones para pasar una instalación `file://` al repo.
+- **Repo:** subido a GitHub como privado ([asiercamara/pgs.sh-install](https://github.com/asiercamara/pgs.sh-install)) con la estructura del engine (`ct/pgs.sh`, `install/pgs-install.sh`). Al ser privado, el LXC sigue usando la copia local; se documenta cómo pasar a la URL raw si el repo se hace público.
 - **README:** guía de la clave SSH (crearla, darla de alta con `pgs-user`, `~/.ssh/config` con `IdentitiesOnly`) y de `ssh-agent`/`ssh-add` para no repetir la passphrase.
 - **README:** arreglo de `update` con instalaciones `file://` (antes decía, erróneamente, que bastaba con dejar la carpeta en el host). Nuevas secciones de actualización, rollback y mensajes conocidos.
 
