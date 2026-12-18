@@ -436,6 +436,10 @@ deploy:
 
 ## Changelog
 
+### 2026-12-18
+
+- **`update`:** ya no aparecen los `curl: (22) The requested URL returned error: 404` del principio. El engine buscaba un rótulo ASCII propio para pgs, que no existe en su repo; `ct/pgs.sh` se salta esa búsqueda y se ve el mismo rótulo genérico que antes. Solo era estético: la actualización funcionaba.
+
 ### 2026-11-08
 
 - **Datos personales fuera del repo:** dominio e IPs sustituidos por ejemplos (`example.com`, `192.0.2.x`). `pgs-deploy` trae `https://%s.example.com` por defecto (el dominio real va en `~/.config/pgs-deploy.conf`) y `pgs-install.sh` exige un dominio en lugar de usar uno fijo por defecto.

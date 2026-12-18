@@ -16,6 +16,11 @@ var_version="${var_version:-13}"
 var_arm64="${var_arm64:-yes}"
 var_unprivileged="${var_unprivileged:-1}"
 
+# The engine only hosts banners for its own apps, so looking up one for pgs
+# prints two curl 404s per header_info call. Skip the lookup: header_info then
+# draws its generic banner, the same one it fell back to after the 404s.
+get_header() { return 1; }
+
 header_info "$APP"
 variables
 color
